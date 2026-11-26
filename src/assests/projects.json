@@ -806,61 +806,7 @@
             "Premium Minimalist UI with Slate, Blue & Green Accents"
         ]
     },
-    {
-        "id": "19",
-        "title": "BookSphere",
-        "category": "E-commerce / Digital Library",
-        "type": "Web Application",
-        "icon": "Book",
-        "thumbnail": "https://images.unsplash.com/photo-1495446815901-a7297e633e8d?w=800&auto=format&fit=crop&q=60",
-        "images": [
-        ],
-        "description": "A feature-rich digital bookstore and library management platform designed for a seamless reading discovery experience. BookSphere features dynamic book sliders, real-time catalog management via Supabase, advanced category filtering, and a responsive shopping interface, all brought to life with smooth Framer Motion animations.",
-        "role": "Full Stack Engineer",
-        "tech": {
-            "frontend": [
-                "React 19",
-                "Vite",
-                "Tailwind CSS v4",
-                "React Router 7",
-                "Framer Motion"
-            ],
-            "backend": [
-                "Supabase (PostgreSQL & Auth)"
-            ],
-            "services": [
-                "Axios for Data Fetching",
-                "React Icons",
-                "Vercel Deployment"
-            ]
-        },
-        "techStack": [
-            "React",
-            "Supabase",
-            "Tailwind"
-        ],
-        "tags": [
-            "React",
-            "Vite",
-            "Tailwind CSS",
-            "Supabase",
-            "E-commerce",
-            "Framer Motion",
-            "Responsive Design"
-        ],
-        "links": {
-            "github": "https://github.com/mabdullah356/BookSphere",
-            "live": "https://book-sphere-seven.vercel.app/"
-        },
-        "ui_features": [
-            "Dynamic Book Discovery Slider & Hero Sections",
-            "Real-time Database Integration for Catalog & Inventory",
-            "Advanced Product Filtering & Shop Interface",
-            "Interactive Book Details with Metadata Showcasing",
-            "Comprehensive User Authentication System (Login/SignUp)",
-            "Premium Minimalist UI with Elegant Typography & Transitions"
-        ]
-    },
+   
     {
         "id": "20",
         "title": "The Current",
@@ -1241,5 +1187,64 @@
     "online_resources": {
         "documentation": "https://github.com/mabdullah356/nova.ai/blob/main/README.md"
     }
+},{
+    "id": "19",
+    "title": "BookSphere",
+    "category": "E-commerce / Book Discovery",
+    "type": "Web Application",
+    "icon": "Book",
+    "thumbnail": "https://images.unsplash.com/photo-1495446815901-a7297e633e8d?w=800&auto=format&fit=crop&q=60",
+    "images": [],
+    "description": "A responsive React single-page book discovery and reader-merchandise storefront. BookSphere combines debounced Open Library search and detailed work pages with a Shopify-powered apparel catalogue, a persistent localStorage cart, animated editorial heroes, and a validated contact flow. Built as a static front-end SPA with React 19, Vite, Tailwind CSS v4, React Router 7, Framer Motion, and GSAP; deployed on Vercel.",
+    "role": "Frontend Engineer",
+    "tech": {
+        "frontend": [
+            "React 19",
+            "Vite 8",
+            "Tailwind CSS v4",
+            "React Router 7",
+            "Framer Motion",
+            "GSAP",
+            "React Icons"
+        ],
+        "backend": [],
+        "services": [
+            "Open Library API",
+            "Shopify Public Collection Feeds",
+            "Art Institute of Chicago API",
+            "Native Fetch API",
+            "Vercel Deployment"
+        ]
+    },
+    "techStack": [
+        "React",
+        "Vite",
+        "Tailwind CSS",
+        "Framer Motion",
+        "GSAP"
+    ],
+    "tags": [
+        "React",
+        "Vite",
+        "Tailwind CSS",
+        "React Router",
+        "E-commerce",
+        "Framer Motion",
+        "GSAP",
+        "Responsive Design"
+    ],
+    "links": {
+        "github": "https://github.com/mabdullah356/BookSphere",
+        "live": "https://book-sphere-seven.vercel.app/"
+    },
+    "ui_features": [
+        "Open Library book search with debounced queries, genre filters, and sorting",
+        "Interactive book detail pages with covers, descriptions, and subjects",
+        "Animated editorial hero and film-shelf carousel with GSAP",
+        "Merchandise carousel with product gallery, colours, and size selection",
+        "Persistent localStorage cart with quantity controls and order summary",
+        "Validated contact form with configurable endpoint and mailto fallback",
+        "Accessible responsive UI with reduced-motion support and focus-managed dialogs"
+    ]
 }
 ]
