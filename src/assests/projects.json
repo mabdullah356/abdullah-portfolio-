@@ -643,7 +643,70 @@
             "documentation": "https://github.com/mabdullah356/inventory-management-system/blob/main/README.md"
         }
     },
-   
+   {
+    "id": "8078",
+    "title": "Greenleaf Matcha (mr-coffee)",
+    "category": "Beverage / Lifestyle Brand",
+    "type": "Landing Page",
+    "icon": "Coffee",
+    "thumbnail": "https://images.unsplash.com/photo-1658144176998-20ee07642ff6?w=800&auto=format&fit=crop&q=60",
+    "images": [
+        "https://images.unsplash.com/photo-1717603545758-88cc454db69b?w=800&auto=format&fit=crop&q=60",
+        "https://images.unsplash.com/photo-1749104028327-a33087ea4f47?w=800&auto=format&fit=crop&q=60",
+        "https://images.pexels.com/photos/302899/pexels-photo-302899.jpeg?w=800&auto=format&fit=crop&q=60",
+        "https://images.unsplash.com/photo-1464965911861-746a04b4bca6?w=800&auto=format&fit=crop&q=60"
+    ],
+    "description": "A cinematic, scroll-driven landing page for a matcha drink brand. Greenleaf pairs full-bleed photography with GSAP-choreographed scene transitions, a numbered preloader, pinned product cards, and playful sticker details to turn a simple product site into an immersive brand story.",
+    "role": "Frontend Engineer",
+    "tech": {
+        "frontend": [
+            "React 19",
+            "Vite 8",
+            "GSAP 3 + ScrollTrigger",
+            "Lenis",
+            "CSS design tokens",
+            "Fontsource self-hosted fonts"
+        ],
+        "backend": [
+            "Static (Client-side only)"
+        ],
+        "services": [
+            "Pillow / NumPy asset generation",
+            "Local WebP / PNG media pipeline",
+            "ESLint + no-SVG build check"
+        ]
+    },
+    "techStack": [
+        "React"
+    ],
+    "tags": [
+        "React",
+        "Vite",
+        "GSAP",
+        "ScrollTrigger",
+        "Lenis",
+        "Matcha",
+        "Landing Page",
+        "Responsive Design",
+        "Reduced Motion"
+    ],
+    "links": {
+        "github": "https://github.com/mabdullah356/mr-coffee",
+        "live": "https://mr-coffeee.vercel.app/"
+    },
+    "ui_features": [
+        "Animated preloader with synchronized hero reveal",
+        "Pinned full-bleed hero with wave transition into the intro",
+        "Word-by-word scroll reveal with inline sticker illustrations",
+        "Desktop pinned, stacked product cards that collapse to a vertical list on mobile",
+        "Cinematic Coffee Ritual section with scrubbed photo parallax",
+        "Custom matcha cursor on fine-pointer devices",
+        "Reduced-motion fallbacks and fully responsive layouts"
+    ],
+    "online_resources": {
+        "documentation": ""
+    }
+},
     {
         "id": "16",
         "title": "EChat",
