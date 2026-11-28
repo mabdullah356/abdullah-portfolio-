@@ -1,926 +1,270 @@
-import React, { useState, useEffect, useRef } from "react";
-import { useParams, Link } from "react-router-dom";
-import { AnimatePresence } from "framer-motion";
-import { FaGithub, FaExternalLinkAlt, FaTimes, FaChevronRight, FaArrowLeft } from "react-icons/fa";
-import AllProjects from "../assests/projects.json";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { Link, useParams } from "react-router-dom";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { FaArrowLeft, FaExternalLinkAlt, FaGithub, FaTimes } from "react-icons/fa";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import AllProjects from "../assests/projects.json";
 
-const Project = () => {
-  const { id } = useParams();
-  const project = AllProjects.find((p) => p.id === id);
-  const [selectedImage, setSelectedImage] = useState(null);
-  
-  const containerRef = useRef(null);
-  const dividerRef = useRef(null);
-  const heroImageContainerRef = useRef(null);
-  const heroImageRef = useRef(null);
-  const liveBtnRef = useRef(null);
-  const codeBtnRef = useRef(null);
-  const backBtnRef = useRef(null);
+gsap.registerPlugin(ScrollTrigger);
+const SERIF = '"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif';
+const BOOK = "(min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)";
+const large = (src) => src.replace("w=800", "w=1600");
+const Foil = motion.h1;
+const Sheet = motion.div;
+const Spine = motion.li;
+const PlateImage = motion.img;
 
-  const cursorRef = useRef(null);
-  const [cursorText, setCursorText] = useState("");
-  const [cursorVisible, setCursorVisible] = useState(false);
+function useBook() {
+  return useSyncExternalStore(
+    (notify) => { const mq = window.matchMedia(BOOK); mq.addEventListener("change", notify); return () => mq.removeEventListener("change", notify); },
+    () => window.matchMedia(BOOK).matches,
+    () => false
+  );
+}
 
+function Page({ title, folio, left, children }) {
+  return (
+    <div className="h-full w-full [container-type:inline-size] bg-[#FFFFFF] text-[#111111]" style={{ fontFamily: SERIF }}>
+      <div className="relative flex h-full w-full flex-col p-[9cqw]">
+        {left && title && <p className="mb-[4cqw] truncate text-[length:clamp(10px,2.6cqw,13px)] italic text-[#6B6B6B]">{title}</p>}
+        <div className="min-h-0 flex-1">{children}</div>
+        {folio && <span className={`absolute bottom-[4cqw] text-[length:clamp(10px,2.4cqw,12px)] text-[#6B6B6B] ${left ? "left-[9cqw]" : "right-[9cqw]"}`}>{folio}</span>}
+      </div>
+    </div>
+  );
+}
+
+function Cover({ project }) {
+  const book = useBook();
+  return (
+    <div className="h-full w-full [container-type:inline-size]">
+      <div className="flex h-full w-full flex-col justify-between bg-[#DC2626] text-[#F7F7F5]" style={{ fontFamily: SERIF, backgroundImage: "repeating-linear-gradient(45deg, rgba(17,17,17,0.05) 0 1px, transparent 1px 5px)", boxShadow: "inset 0 0 0 2cqw #DC2626, inset 0 0 0 2.4cqw rgba(247,247,245,0.35)" }}>
+        <div className="p-[9cqw]">
+          <Foil initial={book ? { backgroundPosition: "100% 0%" } : false} animate={{ backgroundPosition: "0% 0%" }} transition={{ delay: 0.7, duration: 1.4, ease: "easeInOut" }} className="bg-clip-text text-[length:11cqw] leading-none break-words font-normal text-transparent" style={{ backgroundImage: "linear-gradient(110deg,#F7F7F5 40%,#FFD9D9 50%,#F7F7F5 60%)", backgroundSize: "250% 100%" }}>{project.title}</Foil>
+          {project.category && <p className="mt-[6cqw] text-[length:clamp(12px,3cqw,18px)] italic">{project.category}</p>}
+        </div>
+        <p className="p-[9cqw] text-[length:clamp(10px,2.4cqw,12px)] italic opacity-70">A monograph</p>
+      </div>
+    </div>
+  );
+}
+
+function buildFaces(project, next) {
+  const faces = [];
+  const add = (section, node, folio) => faces.push({ section, node, folio });
+  const title = project.title;
+  add("Cover", <Cover project={project} />, null);
+  add("Frontispiece", <Page title={title} folio={2}><div className="h-full w-full bg-[#E4E2DD]">{project.thumbnail ? <img src={large(project.thumbnail)} alt={title} loading="lazy" className="h-full w-full object-cover" /> : null}</div></Page>, 2);
+  const titleRows = [["role", project.role], ["type", project.type], ["category", project.category]].filter(([, value]) => value);
+  add("Title", <Page title={title} folio={3}><div className="flex h-full flex-col justify-center"><h2 className="text-[length:8cqw] leading-tight">{title}</h2>{titleRows.length > 0 && <dl className="mt-[8cqw] text-[length:clamp(12px,3cqw,15px)]">{titleRows.map(([label, value]) => <div key={label} className="flex gap-[3cqw]"><dt className="italic text-[#6B6B6B]">{label}</dt><dd>{value}</dd></div>)}</dl>}{filterLinks(project.links).length > 0 && <div className="mt-[8cqw] flex flex-wrap gap-[3cqw] text-[length:clamp(12px,3cqw,15px)]">{filterLinks(project.links).map(([label, href]) => <a key={label} href={href} target="_blank" rel="noreferrer" className="underline decoration-[#DC2626] underline-offset-4 focus:outline focus:outline-2 focus:outline-[#DC2626]">{label === "Read the code" ? <FaGithub className="mr-2 inline" /> : <FaExternalLinkAlt className="mr-2 inline" />}{label}</a>)}</div>}</div></Page>, 3);
+  if (project.description) {
+    const long = project.description.length > 320;
+    add("About", <Page title={title} folio={4} left><p className={`${long ? "text-[length:clamp(12px,3cqw,15px)]" : "text-[length:clamp(12px,3.6cqw,18px)]"} leading-relaxed first-letter:float-left first-letter:mr-2 first-letter:text-[3.6em] first-letter:leading-[0.9] first-letter:text-[#DC2626]`}>{project.description}</p></Page>, 4);
+  }
+  const features = Array.isArray(project.ui_features) ? project.ui_features : [];
+  for (let i = 0; i < features.length; i += 4) {
+    const folio = faces.length + 1;
+    add("Features", <Page title={title} folio={folio} left={folio % 2 === 0}><ul className="space-y-[4cqw] text-[length:clamp(12px,3.6cqw,18px)] leading-relaxed">{features.slice(i, i + 4).map((feature, index) => <li key={index} className="flex gap-[2cqw]"><span className="text-[#DC2626]">❧</span><span>{feature}</span></li>)}</ul></Page>, folio);
+  }
+  const images = Array.isArray(project.images) ? project.images : [];
+  images.forEach((src, index) => {
+    const folio = faces.length + 1;
+    add("Gallery", <Page title={title} folio={folio} left={folio % 2 === 0}><button type="button" data-plate={src} aria-label={`Enlarge plate ${index + 1}`} className="block h-full w-full bg-[#FFFFFF] p-[4cqw] focus:outline focus:outline-2 focus:outline-[#DC2626]"><span className="block aspect-[4/3] w-full"><img src={large(src)} alt={`${title} plate ${index + 1}`} loading="lazy" className="h-full w-full object-cover" /></span></button></Page>, folio);
+  });
+  const groups = techGroups(project.tech);
+  if (groups.length) {
+    const folio = faces.length + 1;
+    add("Stack", <Page title={title} folio={folio} left={folio % 2 === 0}><div className="space-y-[4cqw] text-[length:clamp(12px,3.6cqw,18px)] leading-relaxed">{groups.map(([label, items]) => <p key={label}><span className="italic">{label}.</span> {items.join(", ")}.</p>)}</div></Page>, folio);
+  }
+  const lastFolio = faces.length + 1;
+  add("Last", <Page title={title} folio={lastFolio} left={lastFolio % 2 === 0}><div className="flex h-full flex-col justify-between"><p className="italic text-[#6B6B6B]">The end.</p>{next && <Link to={`/project/${next.id}`} className="text-[length:6cqw] leading-tight focus:outline focus:outline-2 focus:outline-[#DC2626]">{next.title}</Link>}</div></Page>, lastFolio);
+  if (faces.length % 2 === 0) faces.splice(faces.length - 1, 0, { section: "Blank", node: <div className="h-full w-full bg-[#E4E2DD]" />, folio: null });
+  return faces;
+}
+
+function filterLinks(links) {
+  return [["Visit the live site", links?.live], ["Read the code", links?.github]].filter(([, href]) => href);
+}
+
+function techGroups(tech) {
+  return [["Frontend", tech?.frontend], ["Backend", tech?.backend], ["Services", tech?.services]].filter(([, items]) => Array.isArray(items) && items.length > 0);
+}
+
+function Plate({ plate, onClose }) {
+  const closeRef = useRef(null);
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [id]);
-
-  useEffect(() => {
-    const cursor = cursorRef.current;
-    if (!cursor) return;
-
-    const onMouseMove = (e) => {
-      gsap.to(cursor, {
-        x: e.clientX,
-        y: e.clientY,
-        duration: 0.15,
-        ease: "power2.out"
-      });
+    if (!plate) return;
+    closeRef.current?.focus({ preventScroll: true });
+    const onKey = (event) => { if (event.key === "Escape") onClose(); };
+    const onDismiss = () => onClose();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("wheel", onDismiss, { passive: true });
+    window.addEventListener("touchmove", onDismiss, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("wheel", onDismiss);
+      window.removeEventListener("touchmove", onDismiss);
+      plate.opener?.focus({ preventScroll: true });
     };
+  }, [plate, onClose]);
+  if (!plate) return null;
+  return createPortal(
+    <AnimatePresence>
+      <Sheet key="plate" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="fixed inset-0 z-[200] flex items-center justify-center bg-[#111111]/95 p-6">
+        <PlateImage src={large(plate.src)} alt="Enlarged plate" initial={{ x: plate.x, y: plate.y, scale: plate.scale, rotate: 0 }} animate={{ x: 0, y: 0, scale: 1, rotate: -1.5 }} exit={{ x: plate.x, y: plate.y, scale: plate.scale, rotate: 0 }} transition={{ type: "spring", stiffness: 220, damping: 28 }} className="w-[min(86vw,1000px)] max-h-[82vh] object-contain" onClick={(event) => event.stopPropagation()} />
+        <button ref={closeRef} type="button" aria-label="Close plate" onClick={onClose} className="absolute right-6 top-6 text-[#F7F7F5] focus:outline focus:outline-2 focus:outline-[#DC2626]"><FaTimes /></button>
+      </Sheet>
+    </AnimatePresence>,
+    document.body
+  );
+}
 
-    window.addEventListener("mousemove", onMouseMove);
-    return () => window.removeEventListener("mousemove", onMouseMove);
-  }, []);
-
+function Shelf({ projects, current }) {
+  const rowRef = useRef(null);
   useEffect(() => {
-    if (!project) return;
+    const row = rowRef.current;
+    const active = row?.querySelector('[aria-current="page"]');
+    if (row && active) row.scrollLeft = active.offsetLeft - row.clientWidth / 2 + active.clientWidth / 2;
+  }, [current]);
+  const colors = ["#DC2626", "#111111", "#E4E2DD"];
+  return (
+    <section className="bg-[#111111] px-4 py-12 text-[#F7F7F5]" style={{ fontFamily: SERIF }}>
+      <p className="mb-5 text-[length:clamp(16px,2vw,22px)] italic">The shelf</p>
+      <ul ref={rowRef} className="flex gap-3 overflow-x-auto border-b-4 border-[#DC2626] pb-4">
+        {projects.map((item, index) => {
+          const bg = colors[index % colors.length];
+          return (
+            <Spine key={item.id} whileHover={{ y: -18 }} transition={{ type: "spring", stiffness: 380, damping: 24 }} className="shrink-0 list-none">
+              <Link to={`/project/${item.id}`} aria-current={item.id === current ? "page" : undefined} style={{ writingMode: "vertical-rl", height: 180 + Math.min(item.title.length, 28) * 3, width: 34 + Math.min(item.title.length, 20), backgroundColor: bg, color: bg === "#E4E2DD" ? "#111111" : "#F7F7F5" }} className={`block truncate rounded-sm px-1 text-xs focus:outline focus:outline-2 focus:outline-[#DC2626] ${item.id === current ? "-translate-y-4" : ""}`}>{item.title}</Link>
+            </Spine>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
-    gsap.registerPlugin(ScrollTrigger);
-
-    let ctx = gsap.context(() => {
-      gsap.fromTo(
-        ".grid-line-v",
-        { scaleY: 0 },
-        { scaleY: 1, duration: 1.8, ease: "power4.inOut", stagger: 0.15 }
-      );
-
-      gsap.fromTo(
-        ".grid-line-h",
-        { scaleX: 0 },
-        { scaleX: 1, duration: 1.8, ease: "power4.inOut", stagger: 0.15 }
-      );
-
-      const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#$&%@*+-/<>[]{}";
-      const charElements = document.querySelectorAll(".hero-char");
-      charElements.forEach((el, index) => {
-        const originalText = el.getAttribute("data-char") || el.innerText;
-        el.setAttribute("data-char", originalText);
-        let iteration = 0;
-        const interval = setInterval(() => {
-          if (iteration >= 4) {
-            el.innerText = originalText;
-            clearInterval(interval);
-          } else {
-            el.innerText = chars[Math.floor(Math.random() * chars.length)];
-          }
-          iteration++;
-        }, 35 + index * 8);
-      });
-
-      gsap.fromTo(
-        ".hero-category",
-        { y: "100%", opacity: 0 },
-        { y: "0%", opacity: 1, duration: 1.2, delay: 0.3, ease: "power3.out" }
-      );
-
-      gsap.fromTo(
-        dividerRef.current,
-        { scaleX: 0 },
-        { scaleX: 1, duration: 1.6, ease: "power4.inOut" }
-      );
-
-      gsap.fromTo(
-        ".metadata-item-el",
-        { y: 40, opacity: 0 },
-        { y: 0, opacity: 1, duration: 1.2, delay: 0.6, stagger: 0.08, ease: "power3.out" }
-      );
-
-      gsap.to(".rotating-stamp", {
-        rotation: 360,
-        duration: 15,
-        repeat: -1,
-        ease: "none"
-      });
-
-      ScrollTrigger.create({
-        trigger: containerRef.current,
-        start: "top top",
-        end: "bottom bottom",
-        onUpdate: (self) => {
-          gsap.to(".rotating-stamp", {
-            rotation: `+=${self.getVelocity() * 0.04}`,
-            overwrite: "auto"
-          });
-        }
-      });
-
-      const tickerTween = gsap.to(".ticker-inner", {
-        xPercent: -50,
-        ease: "none",
-        duration: 15,
-        repeat: -1
-      });
-
-      ScrollTrigger.create({
-        trigger: containerRef.current,
-        start: "top top",
-        end: "bottom bottom",
-        onUpdate: (self) => {
-          gsap.to(tickerTween, {
-            timeScale: 1 + self.getVelocity() * 0.0025,
-            duration: 0.6,
-            overwrite: "auto"
-          });
-        }
-      });
-
-      gsap.fromTo(
-        heroImageContainerRef.current,
-        { width: "88%", borderRadius: "2.5rem" },
-        {
-          width: "100%",
-          borderRadius: "0rem",
-          scrollTrigger: {
-            trigger: heroImageContainerRef.current,
-            start: "top 90%",
-            end: "top 15%",
-            scrub: true
-          }
-        }
-      );
-
-      gsap.fromTo(
-        heroImageRef.current,
-        { y: "-15%" },
-        {
-          y: "15%",
-          scrollTrigger: {
-            trigger: heroImageContainerRef.current,
-            start: "top bottom",
-            end: "bottom top",
-            scrub: true
-          }
-        }
-      );
-
-      gsap.fromTo(
-        ".narrative-header-text",
-        { opacity: 0, x: -30 },
-        {
-          opacity: 1,
-          x: 0,
-          duration: 1.0,
-          scrollTrigger: {
-            trigger: ".narrative-header-text",
-            start: "top 85%"
-          }
-        }
-      );
-
-      gsap.fromTo(
-        ".narrative-body-text",
-        { opacity: 0, y: 50 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 1.4,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ".narrative-body-text",
-            start: "top 85%"
-          }
-        }
-      );
-
-      gsap.fromTo(
-        ".spec-header-text",
-        { opacity: 0, x: -30 },
-        {
-          opacity: 1,
-          x: 0,
-          duration: 1.0,
-          scrollTrigger: {
-            trigger: ".spec-header-text",
-            start: "top 85%"
-          }
-        }
-      );
-
-      gsap.utils.toArray(".spec-row").forEach((row) => {
-        const line = row.querySelector(".spec-row-line");
-        const items = row.querySelectorAll(".spec-badge-item");
-        
-        gsap.fromTo(
-          line,
-          { scaleX: 0 },
-          {
-            scaleX: 1,
-            duration: 1.4,
-            ease: "power3.inOut",
-            scrollTrigger: {
-              trigger: row,
-              start: "top 95%"
-            }
-          }
-        );
-
-        gsap.fromTo(
-          row,
-          { opacity: 0, y: 30 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 1.0,
-            ease: "power3.out",
-            scrollTrigger: {
-              trigger: row,
-              start: "top 95%"
-            }
-          }
-        );
-
-        gsap.fromTo(
-          items,
-          { scale: 0.8, opacity: 0 },
-          {
-            scale: 1,
-            opacity: 1,
-            duration: 0.8,
-            stagger: 0.05,
-            ease: "back.out(1.5)",
-            scrollTrigger: {
-              trigger: row,
-              start: "top 95%"
-            }
-          }
-        );
-      });
-
-      gsap.utils.toArray(".magnetic-badge").forEach((badge) => {
-        badge.addEventListener("mousemove", (e) => {
-          const rect = badge.getBoundingClientRect();
-          const x = e.clientX - rect.left - rect.width / 2;
-          const y = e.clientY - rect.top - rect.height / 2;
-          gsap.to(badge, {
-            x: x * 0.45,
-            y: y * 0.45,
-            scale: 1.1,
-            borderColor: "#DC2626",
-            color: "#DC2626",
-            duration: 0.35,
-            ease: "power2.out"
-          });
-        });
-        badge.addEventListener("mouseleave", () => {
-          gsap.to(badge, {
-            x: 0,
-            y: 0,
-            scale: 1,
-            borderColor: "#E5E5E5",
-            color: "#111111",
-            duration: 0.5,
-            ease: "elastic.out(1.1, 0.4)"
-          });
-        });
-      });
-
-      gsap.fromTo(
-        ".experience-header-text",
-        { opacity: 0, x: -30 },
-        {
-          opacity: 1,
-          x: 0,
-          duration: 1.0,
-          scrollTrigger: {
-            trigger: ".experience-header-text",
-            start: "top 85%"
-          }
-        }
-      );
-
-      gsap.fromTo(
-        ".experience-item-el",
-        { opacity: 0, x: 50 },
-        {
-          opacity: 1,
-          x: 0,
-          duration: 1.2,
-          stagger: 0.1,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ".experience-item-el",
-            start: "top 90%"
-          }
-        }
-      );
-
-      gsap.fromTo(
-        ".gallery-header-text",
-        { opacity: 0, y: 50 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 1.2,
-          scrollTrigger: {
-            trigger: ".gallery-header-text",
-            start: "top 85%"
-          }
-        }
-      );
-
-      gsap.utils.toArray(".gallery-item-container").forEach((container) => {
-        const image = container.querySelector(".gallery-image");
-        const details = container.querySelector(".gallery-details");
-
-        gsap.fromTo(
-          image,
-          { y: "-18%" },
-          {
-            y: "18%",
-            scrollTrigger: {
-              trigger: container,
-              start: "top bottom",
-              end: "bottom top",
-              scrub: true
-            }
-          }
-        );
-
-        gsap.fromTo(
-          container,
-          { clipPath: "polygon(0 100%, 100% 100%, 100% 100%, 0 100%)", opacity: 0 },
-          {
-            clipPath: "polygon(0 0%, 100% 0%, 100% 100%, 0 100%)",
-            opacity: 1,
-            duration: 1.6,
-            ease: "power4.out",
-            scrollTrigger: {
-              trigger: container,
-              start: "top 88%",
-              toggleActions: "play none none reverse"
-            }
-          }
-        );
-
-        gsap.fromTo(
-          details,
-          { opacity: 0, y: 15 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.8,
-            scrollTrigger: {
-              trigger: container,
-              start: "top 75%"
-            }
-          }
-        );
-      });
-
-      gsap.fromTo(
-        ".footer-action-text",
-        { opacity: 0, scale: 0.95 },
-        {
-          opacity: 1,
-          scale: 1,
-          duration: 1.2,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ".footer-action-text",
-            start: "top 85%"
-          }
-        }
-      );
-    }, containerRef);
-
-    return () => ctx.revert();
-  }, [id, project]);
-
-  const onMouseMove = (e, ref) => {
-    if (!ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    const x = e.clientX - rect.left - rect.width / 2;
-    const y = e.clientY - rect.top - rect.height / 2;
-    gsap.to(ref.current, {
-      x: x * 0.35,
-      y: y * 0.35,
-      scale: 1.05,
-      duration: 0.3,
-      ease: "power2.out"
-    });
+function ProjectView({ id }) {
+  const book = useBook();
+  const [spread, setSpread] = useState(0);
+  const [plate, setPlate] = useState(null);
+  const project = AllProjects.find((item) => item.id === id);
+  const next = project ? AllProjects[(AllProjects.findIndex((item) => item.id === id) + 1) % AllProjects.length] : null;
+  const faces = project ? buildFaces(project, next) : [];
+  const turns = Math.max(0, (faces.length - 1) / 2);
+  const root = useRef(null);
+  const stage = useRef(null);
+  const trigger = useRef(null);
+  const closePlate = useCallback(() => setPlate(null), []);
+  const openPlate = (event) => {
+    const opener = event.target.closest("[data-plate]");
+    if (!opener) return;
+    const rect = opener.getBoundingClientRect();
+    setPlate({ src: opener.dataset.plate, opener, x: rect.left + rect.width / 2 - window.innerWidth / 2, y: rect.top + rect.height / 2 - window.innerHeight / 2, scale: rect.width / Math.min(window.innerWidth * 0.86, 1000) });
   };
+  const turnTo = useCallback((target) => {
+    const st = trigger.current;
+    if (!st) return;
+    const step = Math.max(0, Math.min(turns, target)) / turns;
+    window.scrollTo({ top: st.start + (st.end - st.start) * step, behavior: "smooth" });
+  }, [turns]);
 
-  const onMouseLeave = (ref) => {
-    if (!ref.current) return;
-    gsap.to(ref.current, {
-      x: 0,
-      y: 0,
-      scale: 1,
-      duration: 0.5,
-      ease: "elastic.out(1, 0.3)"
-    });
-  };
-
-  const handleGalleryMouseMove = (e, containerEl) => {
-    if (!containerEl) return;
-    const rect = containerEl.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const xc = rect.width / 2;
-    const yc = rect.height / 2;
-    const angleX = (yc - y) / 12;
-    const angleY = (x - xc) / 12;
-    gsap.to(containerEl.querySelector(".gallery-image"), {
-      rotateX: angleX,
-      rotateY: angleY,
-      scale: 1.08,
-      duration: 0.45,
-      ease: "power2.out"
-    });
-  };
-
-  const handleGalleryMouseLeave = (containerEl) => {
-    if (!containerEl) return;
-    gsap.to(containerEl.querySelector(".gallery-image"), {
-      rotateX: 0,
-      rotateY: 0,
-      scale: 1,
-      duration: 0.6,
-      ease: "power2.out"
-    });
-  };
-
-  const handleCharMouseEnter = (e) => {
-    gsap.to(e.target, {
-      rotateX: 360,
-      y: -10,
-      color: "#DC2626",
-      duration: 0.65,
-      ease: "power3.out",
-      onComplete: () => {
-        gsap.set(e.target, { rotateX: 0, y: 0, color: "#111111" });
-      }
-    });
-  };
+  useLayoutEffect(() => { window.scrollTo({ top: 0, left: 0, behavior: "instant" }); }, [id]);
+  useLayoutEffect(() => {
+    if (!book || !project || turns < 1) return;
+    const ctx = gsap.context((self) => {
+      const q = self.selector;
+      const step = turns > 8 ? 0.7 : 0.9;
+      const tl = gsap.timeline({
+        defaults: { ease: "none" },
+        scrollTrigger: {
+          trigger: stage.current, start: "top top", end: () => `+=${turns * window.innerHeight * step}`, pin: true, scrub: 0.6, invalidateOnRefresh: true,
+          snap: { snapTo: 1 / turns, inertia: false, directional: false, duration: { min: 0.2, max: 0.6 }, ease: "power2.inOut" },
+          onUpdate: (st) => setSpread(Math.round(st.progress * turns)),
+        },
+      });
+      tl.fromTo(q("[data-book]"), { xPercent: -25 }, { xPercent: 0, duration: 1 }, 0);
+      q("[data-leaf]").forEach((leaf, i) => {
+        tl.to(leaf, { rotationY: -180, duration: 1, ease: "power1.inOut" }, i)
+          .set(leaf, { zIndex: i + 1 }, i + 0.5)
+          .fromTo(leaf.querySelectorAll("[data-shade]"), { opacity: 0 }, { opacity: 1, duration: 0.5, repeat: 1, yoyo: true }, i);
+      });
+      trigger.current = tl.scrollTrigger;
+    }, root);
+    return () => { ctx.revert(); trigger.current = null; };
+  }, [book, turns, project]);
+  useEffect(() => {
+    if (!root.current) return;
+    root.current.querySelectorAll("[data-face]").forEach((element, index) => { element.inert = book && index !== spread * 2 && index !== spread * 2 - 1; });
+  }, [book, spread]);
+  useEffect(() => {
+    if (!book || plate) return;
+    const onKey = (event) => {
+      const rect = stage.current?.getBoundingClientRect();
+      if (!trigger.current || !rect || rect.bottom < 100 || rect.top > window.innerHeight - 100) return;
+      if (event.key === "ArrowRight") { event.preventDefault(); turnTo(spread + 1); }
+      if (event.key === "ArrowLeft") { event.preventDefault(); turnTo(spread - 1); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [book, plate, spread, turnTo]);
 
   if (!project) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F7F7F5] text-[#111111]">
-        <h2 className="text-2xl font-bold mb-6">Project not found</h2>
-        <Link
-          to="/recent-work"
-          className="px-8 py-3 bg-[#DC2626] text-white rounded-full font-bold transition-transform hover:scale-105"
-        >
-          Back to Recent Works
-        </Link>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-[#F7F7F5] text-[#111111]" style={{ fontFamily: SERIF }}>
+        <h2 className="text-3xl">Project not found</h2>
+        <Link to="/recent-work" className="rounded-sm bg-[#DC2626] px-8 py-3 text-[#F7F7F5] focus:outline focus:outline-2 focus:outline-[#DC2626]">Back to recent-work</Link>
       </div>
     );
   }
 
-  const titleWords = project.title.split(" ");
-
+  const tabs = ["Cover", "About", "Features", "Gallery", "Stack"].filter((section) => faces.some((face) => face.section === section)).map((section) => ({ section, spread: Math.ceil(faces.findIndex((face) => face.section === section) / 2) }));
+  const activeTab = [...tabs].reverse().find((tab) => tab.spread <= spread)?.section;
+  const base = faces[faces.length - 1];
   return (
-    <div
-      ref={containerRef}
-      className="bg-[#F7F7F5] text-[#111111] selection:bg-[#DC2626] selection:text-white overflow-x-hidden min-h-screen font-sans antialiased relative"
-    >
-      <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
-        <div className="grid-line-v absolute left-[10%] top-0 bottom-0 w-[1px] bg-neutral-200/50 origin-top"></div>
-        <div className="grid-line-v absolute left-[30%] top-0 bottom-0 w-[1px] bg-neutral-200/50 origin-top"></div>
-        <div className="grid-line-v absolute left-[70%] top-0 bottom-0 w-[1px] bg-neutral-200/50 origin-top"></div>
-        <div className="grid-line-v absolute left-[90%] top-0 bottom-0 w-[1px] bg-neutral-200/50 origin-top"></div>
-      </div>
-
-      <div
-        ref={cursorRef}
-        className={`fixed top-0 left-0 w-20 h-20 bg-[#DC2626] rounded-full pointer-events-none z-[100] -translate-x-1/2 -translate-y-1/2 flex items-center justify-center text-[9px] font-black text-white uppercase tracking-wider transition-all duration-300 scale-0 ${cursorVisible ? "scale-100" : "scale-0"}`}
-      >
-        <span>{cursorText}</span>
-      </div>
-
-      <div className="fixed bottom-10 right-10 z-40 hidden lg:block rotating-stamp-container select-none pointer-events-none">
-        <svg className="w-28 h-28 rotating-stamp" viewBox="0 0 100 100">
-          <path id="circlePath" d="M 50, 50 m -37, 0 a 37,37 0 1,1 74,0 a 37,37 0 1,1 -74,0" fill="none" />
-          <text className="text-[7.5px] uppercase font-bold tracking-[0.16em] fill-[#111111]/30">
-            <textPath href="#circlePath">
-              * Case Study * Interactive * Design * Dev * Portfolio
-            </textPath>
-          </text>
-        </svg>
-      </div>
-
-      <div className="pt-24 px-6 md:px-12 lg:px-20 max-w-[1440px] mx-auto relative z-10">
-        <Link
-          ref={backBtnRef}
-          to="/recent-work"
-          onMouseMove={(e) => onMouseMove(e, backBtnRef)}
-          onMouseLeave={() => onMouseLeave(backBtnRef)}
-          onMouseEnter={() => {
-            setCursorText("BACK");
-            setCursorVisible(true);
-          }}
-          onMouseLeave={() => {
-            onMouseLeave(backBtnRef);
-            setCursorVisible(false);
-          }}
-          className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-[#111111] hover:text-[#DC2626] transition-colors duration-300 font-bold group mb-10"
-        >
-          <FaArrowLeft className="transition-transform group-hover:-translate-x-1" />
-          Back to recent-work
-        </Link>
-      </div>
-
-      <section className="relative px-6 md:px-12 lg:px-20 max-w-[1440px] mx-auto pb-16 z-10">
-        <div className="overflow-hidden mb-6 h-6">
-          <span className="hero-category inline-block text-xs font-bold uppercase tracking-[0.25em] text-[#DC2626]">
-            {project.category}
-          </span>
-        </div>
-
-        <div className="mb-12 overflow-hidden" style={{ perspective: "1000px" }}>
-          <h1 className="text-[9vw] md:text-[8vw] lg:text-[7vw] font-black uppercase tracking-tighter text-[#111111] leading-[0.85] flex flex-wrap gap-x-[0.25em] gap-y-1">
-            {titleWords.map((word, idx) => (
-              <span key={idx} className="inline-block overflow-hidden py-2">
-                {word.split("").map((char, charIdx) => (
-                  <span
-                    key={charIdx}
-                    data-char={char}
-                    onMouseEnter={handleCharMouseEnter}
-                    className="hero-char inline-block cursor-default transition-all duration-300"
-                    style={{ transformStyle: "preserve-3d" }}
-                  >
-                    {char}
-                  </span>
-                ))}
-              </span>
-            ))}
-          </h1>
-        </div>
-
-        <div ref={dividerRef} className="w-full h-[1px] bg-neutral-200 origin-left" />
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 py-8 text-sm">
-          <div className="metadata-item-el">
-            <h3 className="text-[10px] uppercase tracking-widest text-neutral-400 font-bold mb-2">Category</h3>
-            <p className="font-semibold text-neutral-800">{project.category}</p>
-          </div>
-          <div className="metadata-item-el">
-            <h3 className="text-[10px] uppercase tracking-widest text-neutral-400 font-bold mb-2">Role</h3>
-            <p className="font-semibold text-neutral-800">{project.role || "Full Stack Developer"}</p>
-          </div>
-          <div className="metadata-item-el">
-            <h3 className="text-[10px] uppercase tracking-widest text-neutral-400 font-bold mb-2">Platform / Scope</h3>
-            <p className="font-semibold text-neutral-800">{project.type || "Full Stack Application"}</p>
-          </div>
-          <div className="metadata-item-el">
-            <h3 className="text-[10px] uppercase tracking-widest text-neutral-400 font-bold mb-2">Availability</h3>
-            <div className="flex gap-4">
-              {project.links.live && (
-                <a
-                  href={project.links.live}
-                  target="_blank"
-                  rel="noreferrer"
-                  onMouseEnter={() => {
-                    setCursorText("VISIT");
-                    setCursorVisible(true);
-                  }}
-                  onMouseLeave={() => setCursorVisible(false)}
-                  className="hover:text-[#DC2626] font-semibold flex items-center gap-1 text-[#111111] transition-colors"
-                >
-                  Live <FaExternalLinkAlt className="text-[10px]" />
-                </a>
-              )}
-              {project.links.github && (
-                <a
-                  href={project.links.github}
-                  target="_blank"
-                  rel="noreferrer"
-                  onMouseEnter={() => {
-                    setCursorText("CODE");
-                    setCursorVisible(true);
-                  }}
-                  onMouseLeave={() => setCursorVisible(false)}
-                  className="hover:text-[#DC2626] font-semibold flex items-center gap-1 text-[#111111] transition-colors"
-                >
-                  GitHub <FaGithub className="text-xs" />
-                </a>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="w-full overflow-hidden border-t border-b border-neutral-200 bg-white py-4 relative z-10 select-none ticker-wrap">
-        <div className="ticker-inner flex whitespace-nowrap gap-8 uppercase font-black text-xs tracking-widest text-[#111111]/80">
-          <span className="ticker-item">{project.title} • {project.category} • {project.type} • </span>
-          <span className="ticker-item">{project.title} • {project.category} • {project.type} • </span>
-          <span className="ticker-item">{project.title} • {project.category} • {project.type} • </span>
-          <span className="ticker-item">{project.title} • {project.category} • {project.type} • </span>
-        </div>
-      </div>
-
-      <div className="w-full flex justify-center bg-white py-12 relative z-10">
-        <div
-          ref={heroImageContainerRef}
-          onMouseEnter={() => {
-            setCursorText("GALLERY");
-            setCursorVisible(true);
-          }}
-          onMouseLeave={() => setCursorVisible(false)}
-          className="w-[88%] aspect-[16/9] md:aspect-[21/9] overflow-hidden rounded-[2.5rem] relative bg-neutral-100 shadow-sm border border-neutral-100"
-        >
-          <img
-            ref={heroImageRef}
-            src={project.thumbnail}
-            alt={project.title}
-            className="w-full h-[130%] object-cover absolute top-0 left-0"
-          />
-        </div>
-      </div>
-
-      <section className="bg-white py-24 md:py-32 border-b border-neutral-100 relative z-10">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-12 lg:px-20 grid grid-cols-1 lg:grid-cols-12 gap-12">
-          <div className="lg:col-span-4">
-            <span className="narrative-header-text text-xs uppercase tracking-widest text-[#DC2626] font-bold block mb-3">
-              01 / THE MISSION
-            </span>
-            <h2 className="narrative-header-text text-3xl font-black uppercase text-[#111111] leading-none">
-              THE BRIEFING
-            </h2>
-          </div>
-          <div className="lg:col-span-8">
-            <p className="narrative-body-text text-xl md:text-2xl lg:text-3xl text-neutral-800 leading-relaxed font-light mb-12">
-              "{project.description}"
-            </p>
-
-            <div className="flex flex-wrap gap-6">
-              {project.links.live && (
-                <a
-                  ref={liveBtnRef}
-                  href={project.links.live}
-                  target="_blank"
-                  rel="noreferrer"
-                  onMouseMove={(e) => onMouseMove(e, liveBtnRef)}
-                  onMouseLeave={() => {
-                    onMouseLeave(liveBtnRef);
-                    setCursorVisible(false);
-                  }}
-                  onMouseEnter={() => {
-                    setCursorText("LAUNCH");
-                    setCursorVisible(true);
-                  }}
-                  className="px-8 py-4 bg-[#DC2626] text-white rounded-full font-bold text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-shadow duration-300 shadow-sm hover:shadow-lg"
-                >
-                  Launch Project <FaChevronRight className="text-[10px]" />
-                </a>
-              )}
-              {project.links.github && (
-                <a
-                  ref={codeBtnRef}
-                  href={project.links.github}
-                  target="_blank"
-                  rel="noreferrer"
-                  onMouseMove={(e) => onMouseMove(e, codeBtnRef)}
-                  onMouseLeave={() => {
-                    onMouseLeave(codeBtnRef);
-                    setCursorVisible(false);
-                  }}
-                  onMouseEnter={() => {
-                    setCursorText("CODE");
-                    setCursorVisible(true);
-                  }}
-                  className="px-8 py-4 bg-white text-[#111111] border border-neutral-200 rounded-full font-bold text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-shadow duration-300 shadow-sm hover:shadow-md"
-                >
-                  View Code Repository <FaGithub className="text-sm" />
-                </a>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-white py-24 border-b border-neutral-100 relative z-10">
-        <div className="max-w-[1440px] mx-auto px-6 md:px-12 lg:px-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 mb-20">
-            <div className="lg:col-span-4">
-              <span className="spec-header-text text-xs uppercase tracking-widest text-[#DC2626] font-bold block mb-3">
-                02 / ARCHITECTURE
-              </span>
-              <h2 className="spec-header-text text-3xl font-black uppercase text-[#111111] leading-none">
-                TECH STACK
-              </h2>
-            </div>
-            <div className="lg:col-span-8">
-              <div className="border-t border-neutral-200">
-                {project.tech.frontend && project.tech.frontend.length > 0 && (
-                  <div className="spec-row relative py-8 group overflow-hidden px-4">
-                    <div className="spec-row-line absolute bottom-0 left-0 right-0 h-[1px] bg-neutral-200 origin-left" />
-                    <div className="absolute top-0 bottom-0 left-0 w-0 bg-neutral-100/50 group-hover:w-full transition-all duration-500 ease-out -z-10" />
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 relative">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-[#DC2626] opacity-0 group-hover:opacity-100 transition-opacity duration-300">→</span>
-                        <span className="text-xs uppercase tracking-wider text-neutral-400 font-bold self-center">Visual Interface</span>
-                      </div>
-                      <div className="md:col-span-2 flex flex-wrap gap-3">
-                        {project.tech.frontend.map((item, idx) => (
-                          <span
-                            key={idx}
-                            onMouseEnter={() => {
-                              setCursorText("TAG");
-                              setCursorVisible(true);
-                            }}
-                            onMouseLeave={() => setCursorVisible(false)}
-                            className="spec-badge-item magnetic-badge px-4 py-2 bg-white border border-neutral-200 text-xs font-bold rounded-xl text-[#111111] cursor-pointer"
-                          >
-                            {item}
-                          </span>
-                        ))}
-                      </div>
+    <div ref={root} onClick={openPlate} className="overflow-x-clip bg-[#F7F7F5] text-[#111111]">
+      {book ? (
+        <div>
+          <div>
+            <section ref={stage} className="relative flex h-[100svh] flex-col items-center justify-center pt-24">
+              <Link to="/recent-work" className="absolute left-6 top-24 z-50 text-xs focus:outline focus:outline-2 focus:outline-[#DC2626]"><FaArrowLeft className="mr-2 inline" />Back to recent-work</Link>
+              <Sheet initial={{ opacity: 0, y: 60, rotateX: 18 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} style={{ width: "min(92vw, calc((100svh - 11rem) * 1.5))", aspectRatio: "3 / 2", perspective: 2400, transformPerspective: 1600 }} className="relative">
+                <div data-book className="relative h-full w-full">
+                  {Array.from({ length: turns }, (_, index) => (
+                    <div key={index} data-leaf className="absolute left-1/2 top-0 h-full w-1/2 origin-left [transform-style:preserve-3d]" style={{ zIndex: turns - index }}>
+                      <div data-face className="absolute inset-0 overflow-hidden [backface-visibility:hidden] [-webkit-backface-visibility:hidden]">{faces[2 * index].node}<div data-shade className="pointer-events-none absolute inset-0 bg-gradient-to-l from-transparent to-[#111111]/40 opacity-0" /></div>
+                      <div data-face className="absolute inset-0 overflow-hidden [backface-visibility:hidden] [-webkit-backface-visibility:hidden] [transform:rotateY(180deg)]">{faces[2 * index + 1].node}<div data-shade className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent to-[#111111]/40 opacity-0" /></div>
                     </div>
-                  </div>
-                )}
-                {project.tech.backend && project.tech.backend.length > 0 && (
-                  <div className="spec-row relative py-8 group overflow-hidden px-4">
-                    <div className="spec-row-line absolute bottom-0 left-0 right-0 h-[1px] bg-neutral-200 origin-left" />
-                    <div className="absolute top-0 bottom-0 left-0 w-0 bg-neutral-100/50 group-hover:w-full transition-all duration-500 ease-out -z-10" />
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 relative">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-[#DC2626] opacity-0 group-hover:opacity-100 transition-opacity duration-300">→</span>
-                        <span className="text-xs uppercase tracking-wider text-neutral-400 font-bold self-center">Logic Engine</span>
-                      </div>
-                      <div className="md:col-span-2 flex flex-wrap gap-3">
-                        {project.tech.backend.map((item, idx) => (
-                          <span
-                            key={idx}
-                            onMouseEnter={() => {
-                              setCursorText("TAG");
-                              setCursorVisible(true);
-                            }}
-                            onMouseLeave={() => setCursorVisible(false)}
-                            className="spec-badge-item magnetic-badge px-4 py-2 bg-white border border-neutral-200 text-xs font-bold rounded-xl text-[#111111] cursor-pointer"
-                          >
-                            {item}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-                {project.tech.services && project.tech.services.length > 0 && (
-                  <div className="spec-row relative py-8 group overflow-hidden px-4">
-                    <div className="spec-row-line absolute bottom-0 left-0 right-0 h-[1px] bg-neutral-200 origin-left" />
-                    <div className="absolute top-0 bottom-0 left-0 w-0 bg-neutral-100/50 group-hover:w-full transition-all duration-500 ease-out -z-10" />
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 relative">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-[#DC2626] opacity-0 group-hover:opacity-100 transition-opacity duration-300">→</span>
-                        <span className="text-xs uppercase tracking-wider text-neutral-400 font-bold self-center">Utility & Services</span>
-                      </div>
-                      <div className="md:col-span-2 flex flex-wrap gap-3">
-                        {project.tech.services.map((item, idx) => (
-                          <span
-                            key={idx}
-                            onMouseEnter={() => {
-                              setCursorText("TAG");
-                              setCursorVisible(true);
-                            }}
-                            onMouseLeave={() => setCursorVisible(false)}
-                            className="spec-badge-item magnetic-badge px-4 py-2 bg-white border border-neutral-200 text-xs font-bold rounded-xl text-[#111111] cursor-pointer"
-                          >
-                            {item}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
+                  ))}
+                  <div data-face className="absolute right-0 top-0 h-full w-1/2 bg-[#FFFFFF]" style={{ zIndex: 0, boxShadow: "-2px 0 0 #E4E2DD, -4px 0 0 #FFFFFF" }}>{base.node}</div>
+                </div>
+              </Sheet>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-xs">
+                {tabs.map((tab) => <button key={tab.section} type="button" aria-current={activeTab === tab.section ? "true" : undefined} onClick={() => turnTo(tab.spread)} className={`border-b-2 pb-1 focus:outline focus:outline-2 focus:outline-[#DC2626] ${activeTab === tab.section ? "border-[#DC2626] text-[#111111]" : "border-transparent text-[#6B6B6B]"}`}>{tab.section}</button>)}
+                <span className="text-[#6B6B6B]">Spread {spread} of {turns}</span>
               </div>
-            </div>
+            </section>
           </div>
-
-          {project.ui_features && project.ui_features.length > 0 && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 pt-16 border-t border-neutral-200">
-              <div className="lg:col-span-4">
-                <span className="experience-header-text text-xs uppercase tracking-widest text-[#DC2626] font-bold block mb-3">
-                  03 / PHILOSOPHY
-                </span>
-                <h2 className="experience-header-text text-3xl font-black uppercase text-[#111111] leading-none">
-                  EXPERIENCE
-                </h2>
-              </div>
-              <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-10">
-                {project.ui_features.map((feature, idx) => (
-                  <div key={idx} className="experience-item-el flex gap-4 items-start group">
-                    <span className="text-xs font-black text-[#DC2626] mt-0.5 transition-transform duration-300 group-hover:scale-125">0{idx + 1} //</span>
-                    <p className="text-neutral-700 text-sm leading-relaxed font-medium transition-all duration-300 group-hover:text-black group-hover:translate-x-1">
-                      {feature}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
-      </section>
-
-      {project.images && project.images.length > 0 && (
-        <section className="bg-[#111111] text-white py-24 md:py-32 overflow-hidden relative z-10">
-          <div className="max-w-[1440px] mx-auto px-6 md:px-12 lg:px-20">
-            <div className="mb-20">
-              <span className="gallery-header-text text-xs uppercase tracking-widest text-[#DC2626] font-bold block mb-3">
-                04 / GALLERY
-              </span>
-              <h2 className="gallery-header-text text-4xl md:text-6xl font-extrabold uppercase tracking-tight text-white leading-none">
-                CASE STUDY ARTIFACTS
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 lg:gap-24" style={{ perspective: "1000px" }}>
-              {project.images.map((img, i) => {
-                const heightClass = i % 2 === 0 ? "aspect-[4/3] md:aspect-[3/4]" : "aspect-[4/3] md:aspect-[1/1]";
-                const marginTopClass = i % 2 !== 0 ? "md:mt-24" : "";
-                const elementRef = React.createRef();
-
-                return (
-                  <div
-                    key={i}
-                    ref={elementRef}
-                    onMouseMove={(e) => handleGalleryMouseMove(e, elementRef.current)}
-                    onMouseLeave={() => handleGalleryMouseLeave(elementRef.current)}
-                    onMouseEnter={() => {
-                      setCursorText("ZOOM");
-                      setCursorVisible(true);
-                    }}
-                    onMouseLeave={() => {
-                      handleGalleryMouseLeave(elementRef.current);
-                      setCursorVisible(false);
-                    }}
-                    className={`gallery-item-container overflow-hidden rounded-2xl relative cursor-zoom-in bg-neutral-900 group ${heightClass} ${marginTopClass}`}
-                    style={{ transformStyle: "preserve-3d" }}
-                    onClick={() => setSelectedImage(img)}
-                  >
-                    <img
-                      src={img}
-                      alt={`Artifact view ${i + 1}`}
-                      className="gallery-image w-full h-[125%] object-cover absolute top-0 left-0 transition-transform duration-[1.2s] ease-out"
-                      style={{ transformStyle: "preserve-3d" }}
-                    />
-                    <div className="gallery-details absolute bottom-4 left-4 z-10 text-[10px] tracking-widest font-mono text-white/40 uppercase">
-                      [ Artifact 0{i + 1} / Click to inspect ]
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
+      ) : (
+        <div className="mx-auto w-full max-w-md space-y-6 px-4 pb-16 pt-24">
+          <Link to="/recent-work" className="inline-block text-xs focus:outline focus:outline-2 focus:outline-[#DC2626]"><FaArrowLeft className="mr-2 inline" />Back to recent-work</Link>
+          {faces.filter((face) => face.section !== "Blank").map((face, index) => (
+            <Sheet key={`${String(book)}-${index}`} initial={{ rotateX: -14, opacity: 0 }} whileInView={{ rotateX: 0, opacity: 1 }} viewport={{ once: true, amount: 0.2 }} style={{ transformOrigin: "top" }} className={`relative mx-auto w-full ${["About", "Features", "Stack"].includes(face.section) ? "min-h-[70svh]" : "aspect-[3/4]"}`}>
+              <div data-face className="absolute inset-0 overflow-hidden border border-[#E4E2DD]">{face.node}</div>
+            </Sheet>
+          ))}
+        </div>
       )}
-
-      <section className="bg-white py-32 border-t border-neutral-200 text-center relative z-10">
-        <div className="max-w-[1440px] mx-auto px-6">
-          <h3 className="text-xs uppercase tracking-widest text-[#DC2626] font-bold block mb-4">
-            Finished reviewing?
-          </h3>
-          <Link
-            to="/recent-work"
-            onMouseEnter={() => {
-              setCursorText("EXIT");
-              setCursorVisible(true);
-            }}
-            onMouseLeave={() => setCursorVisible(false)}
-            className="footer-action-text inline-block text-3xl md:text-5xl lg:text-6xl font-extrabold uppercase text-[#111111] hover:text-[#DC2626] transition-colors duration-300 relative group py-2"
-          >
-            <span>Return to Works</span>
-            <div className="absolute bottom-0 left-0 w-full h-[3px] bg-[#DC2626] origin-right scale-x-0 group-hover:scale-x-100 group-hover:origin-left transition-transform duration-500 ease-out" />
-          </Link>
-        </div>
-      </section>
-
-      <AnimatePresence>
-        {selectedImage && (
-          <div
-            className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/95 backdrop-blur-sm p-4 cursor-zoom-out"
-            onClick={() => setSelectedImage(null)}
-          >
-            <div className="relative max-w-7xl max-h-[90vh] w-full h-full flex items-center justify-center">
-              <img
-                src={selectedImage}
-                alt="Fullscreen artifact"
-                className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
-              />
-              <button
-                className="absolute top-4 right-4 text-white hover:text-[#DC2626] text-3xl transition-colors duration-300 focus:outline-none"
-                onClick={() => setSelectedImage(null)}
-              >
-                <FaTimes />
-              </button>
-            </div>
-          </div>
-        )}
-      </AnimatePresence>
+      <Shelf projects={AllProjects} current={id} />
+      <Plate plate={plate} onClose={closePlate} />
     </div>
   );
-};
+}
 
-export default Project;
+export default function Project() {
+  const { id } = useParams();
+  return <MotionConfig reducedMotion="user"><ProjectView key={id} id={id} /></MotionConfig>;
+}
